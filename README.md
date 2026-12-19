@@ -66,9 +66,9 @@ Written in **Verilog**, simulated and implemented in **Xilinx Vivado**.
 
 ---
 
-## Verification (Vivado XSim)
+## Verification
 
-Two self-checking testbenches: each compares the design against a reference model and prints PASS or FAIL.
+Two self-checking testbenches, run in Vivado XSim: each compares the design against a reference model and prints PASS or FAIL. The results below are copied from the Vivado Tcl console. The waveform figures are drawn from the same testbenches' simulation dumps, showing only the signals that matter.
 
 ### 1. Detector testbench (`sim/tb_seq_detector.v`)
 - **8 directed cases:** basic, overlap, double overlap, back to back, leading 1s, near-miss, no match, all zeros
@@ -107,9 +107,9 @@ Two self-checking testbenches: each compares the design against a reference mode
 
 The exhaustive count is a built-in cross-check: `1001` can start at 7 positions in a 10-bit stream, and each position appears in 2⁶ = 64 streams, so 7 × 64 = **448**.
 
-![Detector waveform](docs/vivado_detector_waveform.png)
+![Detector testbench waveform](docs/wave_detector_directed.png)
 
-`st_moore` steps 0 → 1 → 2 → 3 → **4** on `1001`, and after a match a `0` goes to state 2 (the overlap path). `hist` reaching **9** means the last 4 bits were `1001`. Each narrow `det_mealy` pulse comes just before a wider `det_moore` pulse.
+In the overlap tests, `st_moore` goes from **S1001** straight to **S10** (not IDLE), which is why `1001001` and `100100100` each give 2 detections. Each `det_mealy` pulse comes while the 4th bit is on `din`, and `det_moore` follows one step later. `errors` stays 0.
 
 ### 2. Whole-design testbench (`sim/tb_top_seq.v`)
 It runs the real top module, pressing buttons and setting switches the way a user would:
@@ -139,22 +139,17 @@ It runs the real top module, pressing buttons and setting switches the way a use
 ```
 In test 3 the display reads `0007` with 8 matches, because the 8th match was detected on the very last step and the counter adds it one step later.
 
-The four phases are visible: the default pattern, `11110000` (the count stays at 0), `10011001`, and manual mode (`sw` = `8090`), where nothing moves until the button is pressed.
+![Whole-design run](docs/wave_full_run.png)
 
-![First steps](docs/vivado_top_first_steps.png)
+Loading a new pattern clears the count. `11110000` never produces a detection, and in manual mode nothing moves until the button is pressed.
 
-**Reading the `led` value at each step** (`led` = generator register · Moore state · Mealy · Moore · bit):
+![Automatic mode, default pattern](docs/wave_auto_default_pattern.png)
 
-| `led` | Moore state | Mealy | Moore | Meaning |
-|---|---|---|---|---|
-| `9209` | IDLE | 0 | 0 | Reset, default pattern loaded |
-| `2510` | S1 | 0 | 0 | Got `1` |
-| `4a20` | S10 | 0 | 0 | Got `10` |
-| `9445` | S100 | **1** | 0 | `100` and a `1` on the input: Mealy fires |
-| `2982` | S1001 | 0 | **1** | Moore fires one step later |
-| `5220` | S10 | 0 | 0 | Overlap: a `0` goes to S10, not IDLE |
-| `a445` | S100 | **1** | 0 | Second match (overlapping) |
-| `4982` | S1001 | 0 | **1** | Second match, Moore |
+The default pattern `10010010` gives 2 matches every 8 bits; the second one (steps 4–7) overlaps the first. The count goes up one step after each Moore detection.
+
+![Manual mode](docs/wave_manual_mode.png)
+
+One bit per button press: after press 3 the 4th bit (`1`) is on the input and **Mealy** fires; after press 4 **Moore** fires and `last4` = `1001`; after press 5 the count becomes `0001`.
 
 ---
 
@@ -167,7 +162,7 @@ The four phases are visible: the default pattern, `11110000` (the count stays at
 
 ### Simulation
 - **Detector test:** in the Tcl console, run `set_property top tb_seq_detector [get_filesets sim_1]`, then `launch_simulation` and `run all`.
-- **Whole design:** run `set_property top tb_top_seq [get_filesets sim_1]`, then `launch_simulation` and `source <path-to-repo>/sim/wave_setup.tcl` (this builds a clean waveform view and runs the test). Click **Zoom Fit**.
+- **Whole design:** run `set_property top tb_top_seq [get_filesets sim_1]`, then `launch_simulation` and `run all`.
 
 ### FPGA
 1. **Run Synthesis → Run Implementation → Generate Bitstream.**
