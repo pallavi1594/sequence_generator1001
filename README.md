@@ -139,8 +139,6 @@ It runs the real top module, pressing buttons and setting switches the way a use
 ```
 In test 3 the display reads `0007` with 8 matches, because the 8th match was detected on the very last step and the counter adds it one step later.
 
-![Whole-design run](docs/vivado_top_full_run.png)
-
 The four phases are visible: the default pattern, `11110000` (the count stays at 0), `10011001`, and manual mode (`sw` = `8090`), where nothing moves until the button is pressed.
 
 ![First steps](docs/vivado_top_first_steps.png)
